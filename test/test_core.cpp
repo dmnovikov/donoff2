@@ -183,9 +183,11 @@ static void thermostatSensorChoice() {
   step();
   CHECK(!b.r1->isOn());  // at once, no reset
   cmd("tsensor=press");  // not a temperature
-  CHECK(bed.ev.lastInfo() == "E:no such sensor" && std::string(bed.s.tsensor) == "temp_tc");
+  CHECK(bed.ev.lastInfo() == "E:no such sensor, tsensors=temp_out,temp_tc,temp_in" && std::string(bed.s.tsensor) == "temp_tc");
+  cmd("tsensor=rsensor");  // no rsensor set
+  CHECK(bed.ev.lastInfo() == "E:no such sensor, rsensor=dev/value first");
   cmd("tsensor=nothing");
-  CHECK(bed.ev.lastInfo() == "E:no such sensor");
+  CHECK(bed.ev.lastInfo() == "E:no such sensor, tsensors=temp_out,temp_tc,temp_in");
   CHECK(b.commands().saveText().find("tsensor=temp_tc\n") != std::string::npos);
   cmd("tsensor=-");
   CHECK(bed.ev.lastInfo() == "N:tsensor=temp_out" && bed.s.tsensor[0] == 0);
@@ -226,8 +228,8 @@ static void remoteTemperature() {
   b.begin();  // the start after reset: temp_remote is there
   DSensorRemote* r = b.remote();
   CHECK(r && r->sourceDev() == "dmzk10" && r->sourceValue() == "temp_out");
-  cmd("tsensor=temp_remote;");
-  CHECK(bed.ev.lastInfo() == "N:tsensor=temp_remote");
+  cmd("tsensor=rsensor;");  // the name of the setting works too, as in the bridge
+  CHECK(bed.ev.lastInfo() == "N:tsensor=temp_remote" && std::string(bed.s.tsensor) == "temp_remote");
   bed.s.hotter = 1;
   bed.s.dtempl = bed.s.ntempl = bed.s.ctempl = 25;
   bed.s.tdelta = 10;
@@ -243,14 +245,18 @@ static void remoteTemperature() {
   step();
   CHECK(b.r1->isOn() && b.findValue("temp_remote")->raw == 2050);
   cmd("sh rsensor");  // the value too, not only the age
-  CHECK(bed.ev.lastInfo() == "rsensor=dmzk10/temp_out, value=20.50 ok, age=2s");
+  CHECK(bed.ev.lastInfo() == "rsensor=dmzk10/temp_out, val=20.50, age=2s");
   CHECK(bed.ev.lastLog() == "L:r1:ON, hotter" || bed.ev.lastLog() == "N:temp_remote ok from dmzk10/temp_out");
   for (int i = 0; i < 100; i++) step();  // 110 s: still fresh
   CHECK(b.r1->isOn());
   for (int i = 0; i < 12; i++) step();   // > 120 s without a message: off
   CHECK(!b.r1->isOn() && !b.findValue("temp_remote")->ok());
   cmd("sh rsensor");
-  CHECK(bed.ev.lastInfo() == "rsensor=dmzk10/temp_out, value=20.50 stale, age=126s");
+  CHECK(bed.ev.lastInfo() == "rsensor=dmzk10/temp_out, val=20.50, age=126s, stale");
+  r->feedValue("-127", 4);  // the source lost its sensor
+  step();
+  cmd("sh rsensor");
+  CHECK(bed.ev.lastInfo().rfind("rsensor=dmzk10/temp_out, val=error, age=", 0) == 0 && bed.ev.lastInfo().find("s, source error") != std::string::npos);
   r->feedValue("19.00", 5);
   step();
   CHECK(b.r1->isOn());

@@ -399,14 +399,18 @@ class DCommands : public DBase {
   }
 
   // tsensor=<value in C>: the thermostat follows it at once; tsensor=- back to the default of the board.
+  // tsensor=rsensor (or remote) is temp_remote, as in the z2m-donoff bridge; the errors say what there is.
   bool setThermoSensor(const std::string& val) {
     std::string v = val == "-" ? "" : val;
+    if (v == "rsensor" || v == "remote") v = "temp_remote";
     if (v.size() >= sizeof ctx_.s.tsensor) {
       ctx_.ev.info("E:params error");
       return false;
     }
     if (!dthermo::find(sensors_, v.empty() ? ctx_.tsensorDefault : v.c_str())) {
-      ctx_.ev.info("E:no such sensor");
+      if (v == "temp_remote" && !ctx_.s.rsensor[0]) ctx_.ev.info("E:no such sensor, rsensor=dev/value first");
+      else if (v == "temp_remote") ctx_.ev.info("E:no such sensor, rsensor works after reset");
+      else ctx_.ev.info(("E:no such sensor, tsensors=" + dthermo::list(sensors_)).c_str());
       return false;
     }
     strcpy(ctx_.s.tsensor, v.c_str());
@@ -480,8 +484,12 @@ class DCommands : public DBase {
       DSensorRemote* r = remote();
       std::string t = std::string("rsensor=") + (s.rsensor[0] ? s.rsensor : "-");
       if (r && r->source() != s.rsensor) t += ", now " + r->source();
-      // its value too: rsensor=dmzk10/temp_out, value=20.50 ok, age=5s
-      if (r) t += r->age() < 0 ? ", no data yet" : ", value=" + r->lastText() + " " + r->stateText() + ", age=" + std::to_string(r->age()) + "s";
+      // what came from it too, as in the z2m-donoff bridge: rsensor=napic/temp_out, val=22.31, age=8s[, stale]
+      if (r && r->age() < 0) t += ", no data yet";
+      else if (r) {
+        t += ", val=" + r->valText() + ", age=" + std::to_string(r->age()) + "s";
+        if (*r->stateText()) t += std::string(", ") + r->stateText();
+      }
       else if (s.rsensor[0]) t += ", after reset";
       say(t);
     }

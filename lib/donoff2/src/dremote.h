@@ -2,6 +2,7 @@
 // after reset). The value is lost (the thermostat turns off) when nothing came for rtimeout seconds,
 // when the source says offline (out/status, its Last Will) and when it sends an error (-127, -128).
 #pragma once
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -37,7 +38,6 @@ class DSensorRemote : public DSensorVirtual {
   // a message of <prefix>/<dev>/out/sensors/<value>: "21.50"
   void feedValue(const char* p, size_t n) {
     std::string t(p, n);
-    text_ = t.substr(0, 16);
     char* end;
     double v = strtod(t.c_str(), &end);
     if (t.empty() || *end != 0 || v <= -100 || v > 2000) {  // -127 no sensor, -128 not ready, or not a number
@@ -56,11 +56,16 @@ class DSensorRemote : public DSensorVirtual {
 
   // seconds since the last message, -1: none yet
   long age() const { return have_ ? (long)((ctx_.clock.ms() - got_) / 1000) : -1; }
-  // the last value as it came (for sh rsensor), "" = none yet
-  const std::string& lastText() const { return text_; }
-  // what is with the value now: ok, waiting, source offline, stale, source error
+  // the last value for sh rsensor: "22.31" (2 decimals), "error" when the source sent -127/-128 or not a number
+  std::string valText() const {
+    if (bad_) return "error";
+    char b[16];
+    snprintf(b, sizeof b, "%.2f", v_);
+    return b;
+  }
+  // what is wrong with the value now ("" = ok): source offline, stale, source error
   const char* stateText() const {
-    static const char* const kState[] = {"ok", "waiting", "source offline", "stale", "source error"};
+    static const char* const kState[] = {"", "no data yet", "source offline", "stale", "source error"};
     return kState[(uint8_t)problemNow()];
   }
 
@@ -93,7 +98,7 @@ class DSensorRemote : public DSensorVirtual {
     ctx_.ev.log((std::string(kText[(uint8_t)p]) + source_).c_str());
   }
 
-  std::string source_, dev_, value_, text_;
+  std::string source_, dev_, value_;
   float v_ = 0;
   uint32_t got_ = 0;
   bool have_ = false, bad_ = false, offline_ = false;
