@@ -242,11 +242,15 @@ static void remoteTemperature() {
   r->feedValue("20.50", 5);
   step();
   CHECK(b.r1->isOn() && b.findValue("temp_remote")->raw == 2050);
+  cmd("sh rsensor");  // the value too, not only the age
+  CHECK(bed.ev.lastInfo() == "rsensor=dmzk10/temp_out, value=20.50 ok, age=2s");
   CHECK(bed.ev.lastLog() == "L:r1:ON, hotter" || bed.ev.lastLog() == "N:temp_remote ok from dmzk10/temp_out");
   for (int i = 0; i < 100; i++) step();  // 110 s: still fresh
   CHECK(b.r1->isOn());
   for (int i = 0; i < 12; i++) step();   // > 120 s without a message: off
   CHECK(!b.r1->isOn() && !b.findValue("temp_remote")->ok());
+  cmd("sh rsensor");
+  CHECK(bed.ev.lastInfo() == "rsensor=dmzk10/temp_out, value=20.50 stale, age=126s");
   r->feedValue("19.00", 5);
   step();
   CHECK(b.r1->isOn());

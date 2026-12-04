@@ -218,8 +218,8 @@ SoftwareSerial из ядра ESP8266 не задаёт `invert` в констр�
 сообщений нет дольше `rtimeout` секунд (10..3600, по умолчанию 120), когда источник прислал `offline` в `out/status`
 (его Last Will) и когда он прислал ошибку (−127, −128 или не число); после перезагрузки до первого сообщения
 значения нет. В лог один раз на изменение: `N:temp_remote ok from …`, `E:temp_remote no data …`,
-`E:temp_remote source offline …`, `E:temp_remote source error …`. `sh rsensor` — источник и сколько секунд назад было
-сообщение. Свой devId источником быть не может. Проверено на стенде: lamp1 берёт `napic/temp_out`.
+`E:temp_remote source offline …`, `E:temp_remote source error …`. `sh rsensor` — источник, последнее значение с состоянием
+(ok / stale / source offline / source error) и сколько секунд назад было сообщение. Свой devId источником быть не может. Проверено на стенде: lamp1 берёт `napic/temp_out`.
 
 ## Термопара MAX6675
 

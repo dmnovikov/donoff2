@@ -37,6 +37,7 @@ class DSensorRemote : public DSensorVirtual {
   // a message of <prefix>/<dev>/out/sensors/<value>: "21.50"
   void feedValue(const char* p, size_t n) {
     std::string t(p, n);
+    text_ = t.substr(0, 16);
     char* end;
     double v = strtod(t.c_str(), &end);
     if (t.empty() || *end != 0 || v <= -100 || v > 2000) {  // -127 no sensor, -128 not ready, or not a number
@@ -55,14 +56,17 @@ class DSensorRemote : public DSensorVirtual {
 
   // seconds since the last message, -1: none yet
   long age() const { return have_ ? (long)((ctx_.clock.ms() - got_) / 1000) : -1; }
+  // the last value as it came (for sh rsensor), "" = none yet
+  const std::string& lastText() const { return text_; }
+  // what is with the value now: ok, waiting, source offline, stale, source error
+  const char* stateText() const {
+    static const char* const kState[] = {"ok", "waiting", "source offline", "stale", "source error"};
+    return kState[(uint8_t)problemNow()];
+  }
 
  protected:
   bool collect() override {
-    Problem p = Problem::None;
-    if (!have_) p = Problem::Waiting;
-    else if (offline_) p = Problem::Offline;
-    else if (ctx_.clock.ms() - got_ > (uint32_t)ctx_.s.rtimeout * 1000) p = Problem::Stale;
-    else if (bad_) p = Problem::SourceError;
+    Problem p = problemNow();
     report(p);
     if (p != Problem::None) return false;
     value(0).set(v_);
@@ -71,6 +75,14 @@ class DSensorRemote : public DSensorVirtual {
 
  private:
   enum class Problem : uint8_t { None, Waiting, Offline, Stale, SourceError };
+
+  Problem problemNow() const {
+    if (!have_) return Problem::Waiting;
+    if (offline_) return Problem::Offline;
+    if (ctx_.clock.ms() - got_ > (uint32_t)ctx_.s.rtimeout * 1000) return Problem::Stale;
+    if (bad_) return Problem::SourceError;
+    return Problem::None;
+  }
 
   void report(Problem p) {  // once per change
     if (p == problem_) return;
@@ -81,7 +93,7 @@ class DSensorRemote : public DSensorVirtual {
     ctx_.ev.log((std::string(kText[(uint8_t)p]) + source_).c_str());
   }
 
-  std::string source_, dev_, value_;
+  std::string source_, dev_, value_, text_;
   float v_ = 0;
   uint32_t got_ = 0;
   bool have_ = false, bad_ = false, offline_ = false;

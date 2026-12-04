@@ -480,7 +480,8 @@ class DCommands : public DBase {
       DSensorRemote* r = remote();
       std::string t = std::string("rsensor=") + (s.rsensor[0] ? s.rsensor : "-");
       if (r && r->source() != s.rsensor) t += ", now " + r->source();
-      if (r) t += r->age() < 0 ? ", no data yet" : ", age=" + std::to_string(r->age()) + "s";
+      // its value too: rsensor=dmzk10/temp_out, value=20.50 ok, age=5s
+      if (r) t += r->age() < 0 ? ", no data yet" : ", value=" + r->lastText() + " " + r->stateText() + ", age=" + std::to_string(r->age()) + "s";
       else if (s.rsensor[0]) t += ", after reset";
       say(t);
     }
