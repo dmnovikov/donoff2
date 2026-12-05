@@ -72,8 +72,7 @@ class DOutputMQTT : public DOutput, public DEvents {
       inbox_.pop_front();
       dev_.commands().handle(cmd.c_str());
     }
-    publishRelayChanges();
-    if (published_ && now - lastPub_ < kPublishMs) return;
+    if (published_ && !relaysChanged() && now - lastPub_ < kPublishMs) return;
     published_ = true;
     lastPub_ = now;
     publishAll();
@@ -205,15 +204,14 @@ class DOutputMQTT : public DOutput, public DEvents {
     for (size_t i = 0; i < rel.size(); i++) seen_[i] = rel[i]->isOn();
   }
 
-  // A relay is reported at once, not with the next round.
-  void publishRelayChanges() {
+  // A relay change is reported at once together with all sensors: the panel shows the values
+  // the thermostat (or a rule) switched on, not the ones of the previous round.
+  bool relaysChanged() {
     auto& rel = dev_.relays();
-    if (seen_.size() != rel.size()) return;
-    for (size_t i = 0; i < rel.size(); i++) {
-      if ((seen_[i] != 0) == rel[i]->isOn()) continue;
-      seen_[i] = rel[i]->isOn();
-      pub(std::string("out/relays/") + rel[i]->name(), seen_[i] ? "1" : "0");
-    }
+    if (seen_.size() != rel.size()) return false;
+    for (size_t i = 0; i < rel.size(); i++)
+      if ((seen_[i] != 0) != rel[i]->isOn()) return true;
+    return false;
   }
 
   const char* fw_;
