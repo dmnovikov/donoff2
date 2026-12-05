@@ -9,6 +9,7 @@
 #include <hw/doutput_mqtt.h>
 #include <hw/dportal_wm.h>
 #include <hw/dstorage_littlefs.h>
+#include <hw/dwifi_watch.h>
 #include "boards.h"
 #ifdef DONOFF_DISPLAY
 #include <hw/doutput_ssd1306.h>
@@ -38,6 +39,7 @@ static DOutputModbusTCP gModbus(gCtx, gBoard);
 static DStorageLittleFS gStorage;
 static DButtonGPIO gButton(gCtx, gBoard.pins().button);
 static DLedGPIO gLed(gCtx, gBoard.pins().led);
+static DWifiWatch gWifiWatch;
 static DPortalWM gPortal(gCtx, gBoard);
 #ifdef DONOFF_DISPLAY
 static DOutputSSD1306 gDisplay(gCtx, gBoard, 5, 4);
@@ -94,6 +96,9 @@ void loop() {
   gMqtt.loop();
   gModbus.loop();
   gPortal.loop();
+  gWifiWatch.loop(millis(), gPortal.active());
+  if (gMqtt.connected())
+    if (const char* n = gWifiWatch.note()) gEvents.log(n);
   buttonLoop();
   gLed.setPattern(gPortal.active() ? DLed::Blink : gMqtt.connected() ? DLed::Dark : DLed::Offline);
   gLed.loop();

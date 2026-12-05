@@ -189,6 +189,7 @@ class DOutputMQTT : public DOutput, public DEvents {
     auto& rel = dev_.relays();
     for (auto* r : rel) pub(std::string("out/relays/") + r->name(), r->isOn() ? "1" : "0");
     pub("out/time_up", hms(now));
+    pub("out/rssi", std::to_string(WiFi.RSSI()));  // dBm: a weak Wi-Fi is seen before the socket drops out
     for (size_t i = 0; i < rel.size(); i++) {
       if (i > 0 && rel.size() <= 2) break;  // like the old firmware: r2 of a socket has no timers
       std::string n = i ? std::to_string(i + 1) : "";
